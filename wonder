@@ -1,0 +1,757 @@
+// lib/main.dart
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Entry point
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  final loggedIn = prefs.getBool('loggedIn') ?? false;
+  final savedUser = prefs.getString('username') ?? '';
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => ShopModel(loggedIn: loggedIn, username: savedUser),
+      child: const App(),
+    ),
+  );
+}
+
+/// App root
+class App extends StatelessWidget {
+  const App({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'WonderBeauty',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        primarySwatch: Colors.pink,
+        useMaterial3: true,
+      ),
+      home: const SplashScreen(),
+    );
+  }
+}
+
+/// Splash / intro screen
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+class _SplashScreenState extends State<SplashScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const MainScreen()));
+    });
+  }
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.pink.shade50,
+      body: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.pink.shade100),
+            child: const Icon(Icons.brush_rounded, size: 72, color: Colors.white),
+          ),
+          const SizedBox(height: 18),
+          Text('WonderBeauty', style: TextStyle(fontSize: 34, fontWeight: FontWeight.bold, color: Colors.pink.shade800)),
+          const SizedBox(height: 6),
+          Text('Your beauty & skincare shop', style: TextStyle(fontSize: 14, color: Colors.pink.shade600)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Product model (detailed)
+class Product {
+  final String name;
+  final String brand;
+  final String category; // Makeup | Skincare
+  final double price;
+  final String image; // absolute URL
+  final String description;
+  final String skinType; // e.g. "All, Dry, Oily"
+  final String ingredients; // short string
+  final String highEndAlternative;
+  final String budgetAlternative;
+
+  const Product({
+    required this.name,
+    required this.brand,
+    required this.category,
+    required this.price,
+    required this.image,
+    required this.description,
+    required this.skinType,
+    required this.ingredients,
+    required this.highEndAlternative,
+    required this.budgetAlternative,
+  });
+}
+
+/// Products list (real images used where possible)
+const List<Product> demoProducts = [
+  Product(
+    name: 'Easy Bake Setting Powder',
+    brand: 'Huda Beauty',
+    category: 'Makeup',
+    price: 39.0,
+    image: 'https://hudabeauty.com/dw/image/v2/BCNC_PRD/on/demandware.static/-/Sites-huda-master-catalog/default/dw10db8757/images/Easy_Bake_2025_Update/EB-LOOSE-REBRAND-PACKSHOT-FINAL_BANANABREAD.jpg?sh=1242&sm=fit&sw=1242',
+    description: 'Translucent loose powder to set makeup and control shine.',
+    skinType: 'All (good for oily areas)',
+    ingredients: 'Talc, Mica, Vitamin E (varies by SKU)',
+    highEndAlternative: 'Make Up For Ever Loose Setting Powder',
+    budgetAlternative: 'Flormar Loose Powder',
+  ),
+  Product(
+    name: 'Soft Pinch Liquid Blush',
+    brand: 'Rare Beauty',
+    category: 'Makeup',
+    price: 22.0,
+    image: 'https://www.rarebeauty.com/cdn/shop/files/ECOMM-SP-LIQUID-BLUSH-DEWY-ADORE.jpg?v=1757612752',
+    description: 'Cream-to-powder liquid blush for natural-looking color.',
+    skinType: 'All skin types',
+    ingredients: 'Water, Glycerin, Pigments',
+    highEndAlternative: 'Chanel Cheek Shade',
+    budgetAlternative: 'Flormar Cream Blush',
+  ),
+  Product(
+    name: 'Liquid Matte Lipstick',
+    brand: 'Huda Beauty',
+    category: 'Makeup',
+    price: 21.0,
+    image: 'https://hudabeauty.com/dw/image/v2/BCNC_PRD/on/demandware.static/-/Sites-huda-master-catalog/default/dwf54600ff/images/sfra/HB00779M/LIQUID-MATTE-PACKSHOT-MISS-AMERICA.jpg?sh=1024&sw=1024',
+    description: 'Long-wear liquid matte lipstick with intense color payoff.',
+    skinType: 'All skin types',
+    ingredients: 'Dimethicone, Pigments, Emollients',
+    highEndAlternative: 'Dior Rouge Liquid',
+    budgetAlternative: 'Flormar Liquid Lip',
+  ),
+  Product(
+    name: 'Flormar Mascara (Lengthening)',
+    brand: 'Flormar',
+    category: 'Makeup',
+    price: 12.5,
+    image: 'https://d1ak51zwgmtslz.cloudfront.net/PRODUCTS_EN/8690604140503_1.jpg',
+    description: 'Lengthening mascara for separated lashes.',
+    skinType: 'All skin types',
+    ingredients: 'Beeswax, Carnauba, Polymers',
+    highEndAlternative: 'Lancôme Hypnôse',
+    budgetAlternative: 'Maybelline Lash Sensational',
+  ),
+  Product(
+    name: 'Sheglam Blusher',
+    brand: 'Sheglam',
+    category: 'Makeup',
+    price: 11.0,
+    image: 'https://hips.hearstapps.com/hmg-prod/images/sheglam-lede-2-65ea2d907ccb3.jpg',
+    description: 'Powder blush for everyday glow.',
+    skinType: 'All',
+    ingredients: 'Mica, Talc, Pigments',
+    highEndAlternative: 'NARS Blush',
+    budgetAlternative: 'Milani Baked Blush',
+  ),
+  Product(
+    name: 'Toleriane Double Repair Moisturizer',
+    brand: 'La Roche-Posay',
+    category: 'Skincare',
+    price: 25.0,
+    image: 'https://www.laroche-posay.us/on/demandware.static/-/Sites-lrp-master-catalog/default/dw92684c0e3/img/3337875545792/1_Toleriane_DblRepairMoisturizer_Tube.jpg',
+    description: 'Lightweight moisturizer that restores skin barrier.',
+    skinType: 'Sensitive, Dry, Normal',
+    ingredients: 'Glycerin, Niacinamide, Ceramide-analog',
+    highEndAlternative: 'Augustinus Bader The Cream',
+    budgetAlternative: 'CeraVe Moisturizing Cream',
+  ),
+  Product(
+    name: 'Advanced Snail 92 Cream',
+    brand: 'Cosrx',
+    category: 'Skincare',
+    price: 22.0,
+    image: 'https://www.cosrx.com/wp-content/uploads/2020/06/cosrx_snail_92_all_in_one_cream_100g.jpg',
+    description: 'Repairing cream with snail mucin for hydration and recovery.',
+    skinType: 'All, Good for damaged skin',
+    ingredients: 'Snail Secretion Filtrate, Niacinamide',
+    highEndAlternative: 'La Mer The Moisturizing Cream',
+    budgetAlternative: 'Some By Mi Snail Cream',
+  ),
+  Product(
+    name: 'Some By Mi AHA BHA PHA Toner',
+    brand: 'Some By Mi',
+    category: 'Skincare',
+    price: 18.0,
+    image: 'https://cdn.shopify.com/s/files/1/0261/9575/9436/products/somebymi_toner.jpg',
+    description: 'Exfoliating toner for smoother, clearer skin.',
+    skinType: 'Oily / Combination',
+    ingredients: 'AHA, BHA, PHA, Botanical Extracts',
+    highEndAlternative: 'Drunk Elephant TLC Framboos',
+    budgetAlternative: 'Cosrx AHA/BHA Toner',
+  ),
+];
+
+/// Cart item
+class CartItem {
+  final Product product;
+  int qty;
+  CartItem({required this.product, this.qty = 1});
+}
+
+/// Shop state (Provider)
+class ShopModel extends ChangeNotifier {
+  final List<Product> fav = [];
+  final List<CartItem> _cart = [];
+  String searchQuery = '';
+  String selectedCategory = 'All';
+  bool loggedIn;
+  String username;
+
+  ShopModel({this.loggedIn = false, this.username = ''});
+
+  // Persist login state and username
+  Future<void> login(String user) async {
+    loggedIn = true;
+    username = user;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('loggedIn', true);
+    await prefs.setString('username', user);
+    notifyListeners();
+  }
+
+  Future<void> logout() async {
+    loggedIn = false;
+    username = '';
+    _cart.clear();
+    fav.clear();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('loggedIn', false);
+    await prefs.remove('username');
+    notifyListeners();
+  }
+
+  List<CartItem> get cart => List.unmodifiable(_cart);
+
+  void toggleFav(Product p) {
+    if (fav.contains(p)) fav.remove(p);
+    else fav.add(p);
+    notifyListeners();
+  }
+
+  bool isFav(Product p) => fav.contains(p);
+
+  void addToCart(Product p) {
+    if (!loggedIn) return;
+    final idx = _cart.indexWhere((c) => c.product.name == p.name);
+    if (idx >= 0) _cart[idx].qty += 1;
+    else _cart.add(CartItem(product: p, qty: 1));
+    notifyListeners();
+  }
+
+  void setQty(Product p, int qty) {
+    final idx = _cart.indexWhere((c) => c.product.name == p.name);
+    if (idx >= 0) {
+      if (qty <= 0) _cart.removeAt(idx);
+      else _cart[idx].qty = qty;
+      notifyListeners();
+    }
+  }
+
+  void removeFromCart(Product p) {
+    _cart.removeWhere((c) => c.product.name == p.name);
+    notifyListeners();
+  }
+
+  void clearCart() {
+    _cart.clear();
+    notifyListeners();
+  }
+
+  int get totalItems => _cart.fold<int>(0, (s, item) => s + item.qty);
+  double get totalPrice => _cart.fold<double>(0, (s, item) => s + item.product.price * item.qty);
+
+  List<Product> get filteredProducts {
+    final q = searchQuery.toLowerCase();
+    return demoProducts.where((p) {
+      final matchCategory = (selectedCategory == 'All') || (p.category == selectedCategory);
+      final matchQuery = p.name.toLowerCase().contains(q) || p.brand.toLowerCase().contains(q);
+      return matchCategory && matchQuery;
+    }).toList();
+  }
+}
+
+/// MainScreen with PageView + BottomNavigationBar
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+class _MainScreenState extends State<MainScreen> {
+  int selectedIndex = 0;
+  final PageController pageController = PageController();
+
+  void onNavTap(int idx) {
+    setState(() {
+      selectedIndex = idx;
+      pageController.jumpToPage(idx);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shop = context.watch<ShopModel>();
+    return Scaffold(
+      body: PageView(
+        controller: pageController,
+        physics: const NeverScrollableScrollPhysics(),
+        children: const [
+          HomePage(),
+          FavoritesPage(),
+          CartPage(),
+          ProfilePage(),
+        ],
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: selectedIndex,
+        onTap: onNavTap,
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: Colors.pink.shade700,
+        items: [
+          const BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Home'),
+          const BottomNavigationBarItem(icon: Icon(Icons.favorite_border), label: 'Favorites'),
+          BottomNavigationBarItem(
+            icon: Stack(children: [
+              const Icon(Icons.shopping_cart_outlined),
+              if (shop.totalItems > 0)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                    child: Text('${shop.totalItems}', style: const TextStyle(color: Colors.white, fontSize: 10), textAlign: TextAlign.center),
+                  ),
+                ),
+            ]),
+            label: 'Cart',
+          ),
+          const BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Profile'),
+        ],
+      ),
+    );
+  }
+}
+
+/// Home Page
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final shop = context.watch<ShopModel>();
+    final width = MediaQuery.of(context).size.width;
+    final crossAxis = width >= 1100 ? 5 : width >= 800 ? 4 : width >= 600 ? 3 : 2;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('WonderBeauty'),
+        centerTitle: true,
+        backgroundColor: Colors.pink.shade600,
+        elevation: 0,
+      ),
+      body: Column(
+        children: [
+          // Search
+          Padding(
+            padding: const EdgeInsets.all(10.0),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: 'Search products or brands...',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: Colors.pink.shade50,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              ),
+              onChanged: (v) {
+                shop.searchQuery = v;
+                shop.notifyListeners();
+              },
+            ),
+          ),
+          // Category chips
+          SizedBox(
+            height: 46,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+              CategoryChip(label: 'All'),
+              CategoryChip(label: 'Makeup'),
+              CategoryChip(label: 'Skincare'),
+            ]),
+          ),
+          // Grid
+          Expanded(
+            child: GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxis,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.66,
+              ),
+              itemCount: shop.filteredProducts.length,
+              itemBuilder: (ctx, idx) {
+                final p = shop.filteredProducts[idx];
+                final isFav = shop.isFav(p);
+                return GestureDetector(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductDetailsPage(initialProduct: p))),
+                  child: Card(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    elevation: 4,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: Stack(children: [
+                          ClipRRect(
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                            child: SizedBox.expand(child: Image.network(p.image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image))),
+                          ),
+                          Positioned(
+                            right: 8,
+                            top: 8,
+                            child: InkWell(
+                              onTap: () {
+                                if (!shop.loggedIn) {
+                                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please login to favorite items')));
+                                  return;
+                                }
+                                shop.toggleFav(p);
+                              },
+                              child: CircleAvatar(backgroundColor: Colors.white70, child: Icon(isFav ? Icons.favorite : Icons.favorite_border, color: Colors.pink)),
+                            ),
+                          ),
+                        ]),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(10.0),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          Text('${p.brand} • ${p.category}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                          const SizedBox(height: 6),
+                          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                            Text('\$${p.price.toStringAsFixed(2)}', style: TextStyle(color: Colors.pink.shade700, fontWeight: FontWeight.bold)),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                if (!shop.loggedIn) {
+                                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please login to add to cart')));
+                                  return;
+                                }
+                                shop.addToCart(p);
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to cart')));
+                              },
+                              icon: const Icon(Icons.add_shopping_cart, size: 16),
+                              label: const Text('Add'),
+                              style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                            ),
+                          ]),
+                        ]),
+                      )
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Category chip widget
+class CategoryChip extends StatelessWidget {
+  final String label;
+  const CategoryChip({required this.label, super.key});
+  @override
+  Widget build(BuildContext context) {
+    final shop = context.watch<ShopModel>();
+    final selected = shop.selectedCategory == label;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 6),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) {
+          shop.selectedCategory = label;
+          shop.notifyListeners();
+        },
+        selectedColor: Colors.pink.shade200,
+        backgroundColor: Colors.grey.shade200,
+      ),
+    );
+  }
+}
+
+/// Favorites page (with ability to remove)
+class FavoritesPage extends StatelessWidget {
+  const FavoritesPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final shop = context.watch<ShopModel>();
+    final fav = shop.fav;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Favorites'), backgroundColor: Colors.pink.shade600),
+      body: fav.isEmpty
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: const [Icon(Icons.favorite_border, size: 56), SizedBox(height: 8), Text('No favorites yet')]))
+          : ListView.separated(
+        padding: const EdgeInsets.all(12),
+        itemCount: fav.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (ctx, i) {
+          final p = fav[i];
+          return Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: ListTile(
+              leading: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.network(p.image, width: 56, height: 56, fit: BoxFit.cover)),
+              title: Text(p.name),
+              subtitle: Text('${p.brand} • \$${p.price.toStringAsFixed(2)}'),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_forever, color: Colors.pink),
+                onPressed: () {
+                  shop.toggleFav(p); // removes if present
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Removed from favorites')));
+                },
+              ),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductDetailsPage(initialProduct: p))),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Cart page
+class CartPage extends StatelessWidget {
+  const CartPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final shop = context.watch<ShopModel>();
+    final cart = shop.cart;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Cart'), backgroundColor: Colors.pink.shade600),
+      body: cart.isEmpty
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: const [Icon(Icons.shopping_cart_outlined, size: 56), SizedBox(height: 8), Text('Cart is empty')]))
+          : Column(
+        children: [
+          Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.all(12),
+                itemCount: cart.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (ctx, i) {
+                  final ci = cart[i];
+                  return Card(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    child: ListTile(
+                      leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(ci.product.image, width: 56, height: 56, fit: BoxFit.cover)),
+                      title: Text(ci.product.name),
+                      subtitle: Text('Qty: ${ci.qty} • Subtotal: \$${(ci.qty * ci.product.price).toStringAsFixed(2)}'),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: () => shop.setQty(ci.product, ci.qty - 1)),
+                        IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () => shop.setQty(ci.product, ci.qty + 1)),
+                        IconButton(icon: const Icon(Icons.delete_forever), onPressed: () => shop.removeFromCart(ci.product)),
+                      ]),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductDetailsPage(initialProduct: ci.product))),
+                    ),
+                  );
+                },
+              )),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Row(children: [
+              Expanded(child: Text('Total: \$${shop.totalPrice.toStringAsFixed(2)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+              ElevatedButton(
+                onPressed: () {
+                  if (!shop.loggedIn) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please login to checkout')));
+                    return;
+                  }
+                  showDialog(context: context, builder: (ctx) => AlertDialog(
+                    title: const Text('Confirm Order'),
+                    content: Text('Place order for \$${shop.totalPrice.toStringAsFixed(2)}?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+                      ElevatedButton(onPressed: () {
+                        shop.clearCart();
+                        Navigator.of(ctx).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order placed — thank you!')));
+                      }, child: const Text('Confirm')),
+                    ],
+                  ));
+                },
+                child: const Text('Checkout'),
+              ),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Profile page (improved)
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key});
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+class _ProfilePageState extends State<ProfilePage> {
+  final TextEditingController _nameCtrl = TextEditingController();
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shop = context.watch<ShopModel>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile'), backgroundColor: Colors.pink.shade600),
+      body: Center(
+        child: _loading ? const CircularProgressIndicator() : Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: shop.loggedIn
+              ? Column(mainAxisSize: MainAxisSize.min, children: [
+            CircleAvatar(radius: 50, backgroundColor: Colors.pink.shade200, child: const Icon(Icons.person, size: 48, color: Colors.white)),
+            const SizedBox(height: 12),
+            Text('Hello, ${shop.username.isEmpty ? "User" : shop.username}!', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 14),
+            ElevatedButton.icon(onPressed: () async {
+              setState(() { _loading = true; });
+              await shop.logout();
+              setState(() { _loading = false; });
+            }, icon: const Icon(Icons.logout), label: const Text('Logout')),
+          ])
+              : Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Sign in to continue', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Username', border: OutlineInputBorder())),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(onPressed: () async {
+              final name = _nameCtrl.text.trim();
+              if (name.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a username'))); return; }
+              setState(() { _loading = true; });
+              await shop.login(name);
+              setState(() { _loading = false; });
+            }, icon: const Icon(Icons.login), label: const Text('Login')),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Product Details page with navigation arrows and full details
+class ProductDetailsPage extends StatefulWidget {
+  final Product initialProduct;
+  const ProductDetailsPage({super.key, required this.initialProduct});
+  @override
+  State<ProductDetailsPage> createState() => _ProductDetailsPageState();
+}
+class _ProductDetailsPageState extends State<ProductDetailsPage> {
+  late int currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    currentIndex = demoProducts.indexWhere((p) => p.name == widget.initialProduct.name);
+    if (currentIndex < 0) currentIndex = 0;
+  }
+
+  void prev() {
+    if (currentIndex > 0) {
+      setState(() => currentIndex--);
+    }
+  }
+  void next() {
+    if (currentIndex < demoProducts.length - 1) {
+      setState(() => currentIndex++);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shop = context.watch<ShopModel>();
+    final p = demoProducts[currentIndex];
+    final isFav = shop.isFav(p);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(p.name),
+        backgroundColor: Colors.pink.shade600,
+        actions: [
+          IconButton(
+            icon: Icon(isFav ? Icons.favorite : Icons.favorite_border),
+            onPressed: () {
+              if (!shop.loggedIn) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please login to favorite')));
+                return;
+              }
+              shop.toggleFav(p);
+            },
+          )
+        ],
+      ),
+      body: SingleChildScrollView(
+        child: Column(children: [
+          SizedBox(height: 300, child: SizedBox.expand(child: Image.network(p.image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 80)))),
+          Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${p.brand} • ${p.category}', style: const TextStyle(color: Colors.grey)),
+            const SizedBox(height: 6),
+            Text(p.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text('\$${p.price.toStringAsFixed(2)}', style: TextStyle(fontSize: 18, color: Colors.pink.shade700, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            Text('Description', style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text(p.description),
+            const SizedBox(height: 12),
+            Text('Suitable for: ${p.skinType}', style: const TextStyle(color: Colors.grey)),
+            const SizedBox(height: 8),
+            Text('Ingredients: ${p.ingredients}', style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 12),
+            Text('Alternatives', style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text('High-end: ${p.highEndAlternative}'),
+            Text('Budget: ${p.budgetAlternative}'),
+            const SizedBox(height: 14),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              ElevatedButton.icon(
+                onPressed: () {
+                  if (!shop.loggedIn) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please login to add to cart')));
+                    return;
+                  }
+                  shop.addToCart(p);
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to cart')));
+                },
+                icon: const Icon(Icons.add_shopping_cart),
+                label: const Text('Add to Cart'),
+              ),
+              Row(children: [
+                IconButton(icon: const Icon(Icons.arrow_back_ios_new), onPressed: prev),
+                IconButton(icon: const Icon(Icons.arrow_forward_ios), onPressed: next),
+              ])
+            ])
+          ]))
+        ]),
+      ),
+    );
+  }
+}
